@@ -13,46 +13,46 @@
     "include_pool": true
   },
   "timings_sec": {
-    "01_hero_day.png": 26.16,
-    "02_golden_hour.png": 22.86,
-    "03_night_lit.png": 21.96,
-    "04_cutaway_3d.png": 23.66,
-    "05_aerial_yard.png": 23.22,
-    "06_drone_orbit.mp4": 335.4
+    "01_hero_day.png": 26.36,
+    "02_golden_hour.png": 22.64,
+    "03_night_lit.png": 23.05,
+    "04_cutaway_3d.png": 24.25,
+    "05_aerial_yard.png": 24.92,
+    "06_drone_orbit.mp4": 344.75
   },
-  "total_sec": 454.37,
+  "total_sec": 467.59,
   "files": {
     "01_hero_day.png": {
-      "bytes": 5084387,
-      "mb": 4.85
+      "bytes": 5190220,
+      "mb": 4.95
     },
     "02_golden_hour.png": {
-      "bytes": 4724209,
-      "mb": 4.51
+      "bytes": 5037727,
+      "mb": 4.8
     },
     "03_night_lit.png": {
-      "bytes": 4754284,
-      "mb": 4.53
+      "bytes": 4883773,
+      "mb": 4.66
     },
     "04_cutaway_3d.png": {
-      "bytes": 5947050,
-      "mb": 5.67
+      "bytes": 6346905,
+      "mb": 6.05
     },
     "05_aerial_yard.png": {
-      "bytes": 5661211,
-      "mb": 5.4
+      "bytes": 6226054,
+      "mb": 5.94
     },
     "06_drone_orbit.mp4": {
-      "bytes": 3061793,
-      "mb": 2.92
+      "bytes": 4073609,
+      "mb": 3.88
     },
     "nibras_house.blend": {
-      "bytes": 3062512,
-      "mb": 2.92
+      "bytes": 5542656,
+      "mb": 5.29
     },
     "nibras_house.glb": {
-      "bytes": 695424,
-      "mb": 0.66
+      "bytes": 1383592,
+      "mb": 1.32
     }
   }
 }
