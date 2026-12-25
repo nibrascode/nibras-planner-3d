@@ -544,31 +544,77 @@ def build_materials(form_info, brick_l_m, brick_h_m, mortar_m, use_plaster_finis
     set_bsdf_input(bsdf, "Roughness", 0.94)
     mats["rug"] = m
 
-    # 12. Lawn Grass (lush natural two-tone green)
+    # 12. Lawn Grass (2-scale procedural turf: mowing stripes + natural patches + micro-blade bump)
     m, nt, bsdf, _ = new_mat("Mat_Grass")
     tc = nt.nodes.new("ShaderNodeTexCoord")
-    noise = nt.nodes.new("ShaderNodeTexNoise")
-    noise.inputs["Scale"].default_value = 0.65
-    noise.inputs["Detail"].default_value = 8.0
-    nt.links.new(tc.outputs["Object"], noise.inputs["Vector"])
-    noise_fine = nt.nodes.new("ShaderNodeTexNoise")
-    noise_fine.inputs["Scale"].default_value = 32.0
-    noise_fine.inputs["Detail"].default_value = 10.0
-    nt.links.new(tc.outputs["Object"], noise_fine.inputs["Vector"])
+    noise_patch = nt.nodes.new("ShaderNodeTexNoise")
+    noise_patch.inputs["Scale"].default_value = 0.28
+    noise_patch.inputs["Detail"].default_value = 6.0
+    noise_patch.inputs["Roughness"].default_value = 0.55
+    nt.links.new(tc.outputs["Object"], noise_patch.inputs["Vector"])
+
+    wave_mow = nt.nodes.new("ShaderNodeTexWave")
+    wave_mow.wave_type = "BANDS"
+    wave_mow.bands_direction = "X"
+    wave_mow.inputs["Scale"].default_value = 0.16
+    wave_mow.inputs["Distortion"].default_value = 0.35
+    nt.links.new(tc.outputs["Object"], wave_mow.inputs["Vector"])
+
+    mix_turf = nt.nodes.new("ShaderNodeMix")
+    mix_turf.data_type = "FLOAT"
+    mix_turf.inputs["Factor"].default_value = 0.24
+    nt.links.new(noise_patch.outputs["Fac"], mix_turf.inputs["A"])
+    nt.links.new(wave_mow.outputs["Fac"], mix_turf.inputs["B"])
+
     ramp = nt.nodes.new("ShaderNodeValToRGB")
-    ramp.color_ramp.elements[0].position = 0.25
-    ramp.color_ramp.elements[0].color = (0.06, 0.16, 0.04, 1.0)
-    ramp.color_ramp.elements[1].position = 0.78
-    ramp.color_ramp.elements[1].color = (0.14, 0.28, 0.07, 1.0)
-    nt.links.new(noise.outputs["Fac"], ramp.inputs["Fac"])
+    ramp.color_ramp.elements[0].position = 0.22
+    ramp.color_ramp.elements[0].color = (0.042, 0.128, 0.030, 1.0)
+    mid_el = ramp.color_ramp.elements.new(0.55)
+    mid_el.color = (0.082, 0.192, 0.046, 1.0)
+    ramp.color_ramp.elements[2].position = 0.84
+    ramp.color_ramp.elements[2].color = (0.132, 0.242, 0.066, 1.0)
+    nt.links.new(mix_turf.outputs["Result"], ramp.inputs["Fac"])
     nt.links.new(ramp.outputs["Color"], bsdf.inputs["Base Color"])
+
+    noise_blade = nt.nodes.new("ShaderNodeTexNoise")
+    noise_blade.inputs["Scale"].default_value = 62.0
+    noise_blade.inputs["Detail"].default_value = 12.0
+    noise_blade.inputs["Roughness"].default_value = 0.78
+    nt.links.new(tc.outputs["Object"], noise_blade.inputs["Vector"])
+
     bump = nt.nodes.new("ShaderNodeBump")
-    bump.inputs["Strength"].default_value = 0.35
-    bump.inputs["Distance"].default_value = 0.04
-    nt.links.new(noise_fine.outputs["Fac"], bump.inputs["Height"])
+    bump.inputs["Strength"].default_value = 0.48
+    bump.inputs["Distance"].default_value = 0.035
+    nt.links.new(noise_blade.outputs["Fac"], bump.inputs["Height"])
     nt.links.new(bump.outputs["Normal"], bsdf.inputs["Normal"])
-    set_bsdf_input(bsdf, "Roughness", 0.88)
+    set_bsdf_input(bsdf, "Roughness", 0.86)
     mats["grass"] = m
+
+    # 12b. Outer Meadow Hills (slightly warmer natural countryside grass)
+    m, nt, bsdf, _ = new_mat("Mat_Meadow")
+    tc = nt.nodes.new("ShaderNodeTexCoord")
+    n_m = nt.nodes.new("ShaderNodeTexNoise")
+    n_m.inputs["Scale"].default_value = 0.08
+    n_m.inputs["Detail"].default_value = 7.0
+    nt.links.new(tc.outputs["Object"], n_m.inputs["Vector"])
+    r_m = nt.nodes.new("ShaderNodeValToRGB")
+    r_m.color_ramp.elements[0].position = 0.25
+    r_m.color_ramp.elements[0].color = (0.055, 0.132, 0.036, 1.0)
+    r_m.color_ramp.elements[1].position = 0.78
+    r_m.color_ramp.elements[1].color = (0.145, 0.215, 0.072, 1.0)
+    nt.links.new(n_m.outputs["Fac"], r_m.inputs["Fac"])
+    nt.links.new(r_m.outputs["Color"], bsdf.inputs["Base Color"])
+    n_mf = nt.nodes.new("ShaderNodeTexNoise")
+    n_mf.inputs["Scale"].default_value = 18.0
+    n_mf.inputs["Detail"].default_value = 10.0
+    nt.links.new(tc.outputs["Object"], n_mf.inputs["Vector"])
+    b_m = nt.nodes.new("ShaderNodeBump")
+    b_m.inputs["Strength"].default_value = 0.40
+    b_m.inputs["Distance"].default_value = 0.06
+    nt.links.new(n_mf.outputs["Fac"], b_m.inputs["Height"])
+    nt.links.new(b_m.outputs["Normal"], bsdf.inputs["Normal"])
+    set_bsdf_input(bsdf, "Roughness", 0.92)
+    mats["meadow"] = m
 
     # 13. Driveway Concrete Pavers
     m, nt, bsdf, _ = new_mat("Mat_Paver")
@@ -590,24 +636,136 @@ def build_materials(form_info, brick_l_m, brick_h_m, mortar_m, use_plaster_finis
     set_bsdf_input(bsdf, "Roughness", 0.72)
     mats["paver"] = m
 
-    # 14. Tree Bark & Foliage
+    # 13b. Neighborhood Asphalt Road, Concrete Sidewalk & White Road Paint
+    m, nt, bsdf, _ = new_mat("Mat_Asphalt")
+    tc = nt.nodes.new("ShaderNodeTexCoord")
+    n_asph = nt.nodes.new("ShaderNodeTexNoise")
+    n_asph.inputs["Scale"].default_value = 28.0
+    n_asph.inputs["Detail"].default_value = 12.0
+    n_asph.inputs["Roughness"].default_value = 0.72
+    nt.links.new(tc.outputs["Object"], n_asph.inputs["Vector"])
+    r_asph = nt.nodes.new("ShaderNodeValToRGB")
+    r_asph.color_ramp.elements[0].color = (0.045, 0.048, 0.052, 1.0)
+    r_asph.color_ramp.elements[1].color = (0.105, 0.108, 0.114, 1.0)
+    nt.links.new(n_asph.outputs["Fac"], r_asph.inputs["Fac"])
+    nt.links.new(r_asph.outputs["Color"], bsdf.inputs["Base Color"])
+    b_asph = nt.nodes.new("ShaderNodeBump")
+    b_asph.inputs["Strength"].default_value = 0.28
+    b_asph.inputs["Distance"].default_value = 0.015
+    nt.links.new(n_asph.outputs["Fac"], b_asph.inputs["Height"])
+    nt.links.new(b_asph.outputs["Normal"], bsdf.inputs["Normal"])
+    set_bsdf_input(bsdf, "Roughness", 0.80)
+    mats["asphalt"] = m
+
+    m, nt, bsdf, _ = new_mat("Mat_Sidewalk")
+    tc = nt.nodes.new("ShaderNodeTexCoord")
+    n_sw = nt.nodes.new("ShaderNodeTexNoise")
+    n_sw.inputs["Scale"].default_value = 4.5
+    n_sw.inputs["Detail"].default_value = 8.0
+    nt.links.new(tc.outputs["Object"], n_sw.inputs["Vector"])
+    r_sw = nt.nodes.new("ShaderNodeValToRGB")
+    r_sw.color_ramp.elements[0].color = (0.48, 0.47, 0.45, 1.0)
+    r_sw.color_ramp.elements[1].color = (0.60, 0.59, 0.56, 1.0)
+    nt.links.new(n_sw.outputs["Fac"], r_sw.inputs["Fac"])
+    nt.links.new(r_sw.outputs["Color"], bsdf.inputs["Base Color"])
+    b_sw = nt.nodes.new("ShaderNodeBump")
+    b_sw.inputs["Strength"].default_value = 0.14
+    nt.links.new(n_sw.outputs["Fac"], b_sw.inputs["Height"])
+    nt.links.new(b_sw.outputs["Normal"], bsdf.inputs["Normal"])
+    set_bsdf_input(bsdf, "Roughness", 0.78)
+    mats["sidewalk"] = m
+
+    m, nt, bsdf, _ = new_mat("Mat_RoadPaint")
+    set_bsdf_input(bsdf, "Base Color", (0.86, 0.86, 0.84, 1.0))
+    set_bsdf_input(bsdf, "Roughness", 0.65)
+    mats["road_paint"] = m
+
+    m, nt, bsdf, _ = new_mat("Mat_Soil")
+    set_bsdf_input(bsdf, "Base Color", (0.09, 0.06, 0.04, 1.0))
+    set_bsdf_input(bsdf, "Roughness", 0.96)
+    mats["soil"] = m
+
+    m, nt, bsdf, _ = new_mat("Mat_Umbrella")
+    set_bsdf_input(bsdf, "Base Color", (0.88, 0.84, 0.76, 1.0))
+    set_bsdf_input(bsdf, "Roughness", 0.82)
+    mats["umbrella"] = m
+
+    # 14. Textured Tree Bark & Varied Architectural Foliage (Olive / Emerald / Sage / Cypress)
     m, nt, bsdf, _ = new_mat("Mat_Bark")
-    set_bsdf_input(bsdf, "Base Color", (0.15, 0.10, 0.07, 1.0))
-    set_bsdf_input(bsdf, "Roughness", 0.90)
+    tc = nt.nodes.new("ShaderNodeTexCoord")
+    mp = nt.nodes.new("ShaderNodeMapping")
+    mp.inputs["Scale"].default_value = (6.0, 6.0, 1.3)
+    nt.links.new(tc.outputs["Object"], mp.inputs["Vector"])
+    n_bk = nt.nodes.new("ShaderNodeTexNoise")
+    n_bk.inputs["Scale"].default_value = 3.8
+    n_bk.inputs["Detail"].default_value = 10.0
+    n_bk.inputs["Roughness"].default_value = 0.75
+    nt.links.new(mp.outputs["Vector"], n_bk.inputs["Vector"])
+    r_bk = nt.nodes.new("ShaderNodeValToRGB")
+    r_bk.color_ramp.elements[0].color = (0.08, 0.055, 0.038, 1.0)
+    r_bk.color_ramp.elements[1].color = (0.21, 0.155, 0.105, 1.0)
+    nt.links.new(n_bk.outputs["Fac"], r_bk.inputs["Fac"])
+    nt.links.new(r_bk.outputs["Color"], bsdf.inputs["Base Color"])
+    b_bk = nt.nodes.new("ShaderNodeBump")
+    b_bk.inputs["Strength"].default_value = 0.58
+    b_bk.inputs["Distance"].default_value = 0.03
+    nt.links.new(n_bk.outputs["Fac"], b_bk.inputs["Height"])
+    nt.links.new(b_bk.outputs["Normal"], bsdf.inputs["Normal"])
+    set_bsdf_input(bsdf, "Roughness", 0.91)
     mats["bark"] = m
 
-    m, nt, bsdf, _ = new_mat("Mat_Foliage")
-    tc = nt.nodes.new("ShaderNodeTexCoord")
-    noise = nt.nodes.new("ShaderNodeTexNoise")
-    noise.inputs["Scale"].default_value = 6.0
-    nt.links.new(tc.outputs["Object"], noise.inputs["Vector"])
-    ramp = nt.nodes.new("ShaderNodeValToRGB")
-    ramp.color_ramp.elements[0].color = (0.04, 0.13, 0.03, 1.0)
-    ramp.color_ramp.elements[1].color = (0.11, 0.25, 0.06, 1.0)
-    nt.links.new(noise.outputs["Fac"], ramp.inputs["Fac"])
-    nt.links.new(ramp.outputs["Color"], bsdf.inputs["Base Color"])
-    set_bsdf_input(bsdf, "Roughness", 0.68)
-    mats["foliage"] = m
+    def make_foliage_mat(name, col_dark, col_light, vor_scale=28.0, bump_str=0.65, z_stretch=1.0):
+        fm, fnt, fbsdf, _ = new_mat(name)
+        ftc = fnt.nodes.new("ShaderNodeTexCoord")
+        fmp = fnt.nodes.new("ShaderNodeMapping")
+        fmp.inputs["Scale"].default_value = (1.0, 1.0, z_stretch)
+        fnt.links.new(ftc.outputs["Object"], fmp.inputs["Vector"])
+
+        fn_col = fnt.nodes.new("ShaderNodeTexNoise")
+        fn_col.inputs["Scale"].default_value = 3.8
+        fn_col.inputs["Detail"].default_value = 8.0
+        fnt.links.new(fmp.outputs["Vector"], fn_col.inputs["Vector"])
+
+        framp = fnt.nodes.new("ShaderNodeValToRGB")
+        framp.color_ramp.elements[0].position = 0.25
+        framp.color_ramp.elements[0].color = (*col_dark, 1.0)
+        framp.color_ramp.elements[1].position = 0.78
+        framp.color_ramp.elements[1].color = (*col_light, 1.0)
+        fnt.links.new(fn_col.outputs["Fac"], framp.inputs["Fac"])
+        fnt.links.new(framp.outputs["Color"], fbsdf.inputs["Base Color"])
+
+        fvor = fnt.nodes.new("ShaderNodeTexVoronoi")
+        fvor.inputs["Scale"].default_value = vor_scale
+        fnt.links.new(fmp.outputs["Vector"], fvor.inputs["Vector"])
+
+        fn_fine = fnt.nodes.new("ShaderNodeTexNoise")
+        fn_fine.inputs["Scale"].default_value = vor_scale * 1.6
+        fn_fine.inputs["Detail"].default_value = 10.0
+        fn_fine.inputs["Roughness"].default_value = 0.75
+        fnt.links.new(fmp.outputs["Vector"], fn_fine.inputs["Vector"])
+
+        fmix = fnt.nodes.new("ShaderNodeMix")
+        fmix.data_type = "FLOAT"
+        fmix.inputs["Factor"].default_value = 0.55
+        fnt.links.new(fvor.outputs["Distance"], fmix.inputs["A"])
+        fnt.links.new(fn_fine.outputs["Fac"], fmix.inputs["B"])
+
+        fbump = fnt.nodes.new("ShaderNodeBump")
+        fbump.inputs["Strength"].default_value = bump_str
+        fbump.inputs["Distance"].default_value = 0.045
+        fnt.links.new(fmix.outputs["Result"], fbump.inputs["Height"])
+        fnt.links.new(fbump.outputs["Normal"], fbsdf.inputs["Normal"])
+
+        set_bsdf_input(fbsdf, "Roughness", 0.62)
+        set_bsdf_input(fbsdf, ("Subsurface Weight", "Subsurface"), 0.14)
+        set_bsdf_input(fbsdf, "Subsurface Scale", 0.025)
+        return fm
+
+    mats["foliage_olive"] = make_foliage_mat("Mat_FoliageOlive", (0.052, 0.112, 0.028), (0.138, 0.218, 0.058), vor_scale=28.0)
+    mats["foliage_emerald"] = make_foliage_mat("Mat_FoliageEmerald", (0.026, 0.098, 0.028), (0.088, 0.195, 0.052), vor_scale=32.0)
+    mats["foliage_sage"] = make_foliage_mat("Mat_FoliageSage", (0.072, 0.142, 0.055), (0.165, 0.242, 0.092), vor_scale=26.0)
+    mats["foliage_cypress"] = make_foliage_mat("Mat_FoliageCypress", (0.018, 0.072, 0.022), (0.055, 0.135, 0.038), vor_scale=34.0, bump_str=0.72, z_stretch=0.45)
+    mats["foliage"] = mats["foliage_emerald"]
 
     # 15. Infinity Pool Tile & Rippled Water
     m, nt, bsdf, _ = new_mat("Mat_PoolTile")
@@ -1061,11 +1219,29 @@ def build_roof_system(L, W, H, plinth_h, roof_type, mats, col_roof):
         obj.data.materials.append(mats["roof"])
         link_obj(obj, col_roof)
 
-        # Ridge cap beam
+        # Top ridge cap + 4 dark-metal hip ridge caps along all 4 hip edges
         if rx >= ry:
             make_box("Roof_RidgeCap", (ridge_half * 2 + 0.16, 0.24, 0.16), (0, 0, z1 + 0.03), mat=mats["dark_metal"], col=col_roof, bevel=0.02)
+            hip_edges = [
+                (Vector((-rx, -ry, z0)), Vector((-ridge_half, 0.0, z1))),
+                (Vector((-rx, ry, z0)), Vector((-ridge_half, 0.0, z1))),
+                (Vector((rx, -ry, z0)), Vector((ridge_half, 0.0, z1))),
+                (Vector((rx, ry, z0)), Vector((ridge_half, 0.0, z1))),
+            ]
         else:
             make_box("Roof_RidgeCap", (0.24, ridge_half * 2 + 0.16, 0.16), (0, 0, z1 + 0.03), mat=mats["dark_metal"], col=col_roof, bevel=0.02)
+            hip_edges = [
+                (Vector((-rx, -ry, z0)), Vector((0.0, -ridge_half, z1))),
+                (Vector((rx, -ry, z0)), Vector((0.0, -ridge_half, z1))),
+                (Vector((rx, ry, z0)), Vector((0.0, ridge_half, z1))),
+                (Vector((-rx, ry, z0)), Vector((0.0, ridge_half, z1))),
+            ]
+        for hi, (hp0, hp1) in enumerate(hip_edges):
+            hvec = hp1 - hp0
+            hlen = hvec.length + 0.08
+            hmid = (hp0 + hp1) * 0.5 + Vector((0.0, 0.0, 0.035))
+            hrot = hvec.normalized().to_track_quat("X", "Z").to_euler()
+            make_box(f"Roof_HipCap_{hi}", (hlen, 0.18, 0.12), hmid, mat=mats["dark_metal"], col=col_roof, rotation=hrot, bevel=0.015)
         roof_peak = z1
 
     # Gutters & 4 corner downspouts
@@ -1177,31 +1353,110 @@ def build_interiors(L, W, H, plinth_h, row_fracs, col_fracs_per_row, mats, col_i
 # Outdoor Wooden Terrace + Modern Pergola + Infinity Pool + Landscaping
 # ---------------------------------------------------------------------------
 def build_outdoor_living(L, W, plinth_h, include_pool, mats, col_yard, lights_list):
-    # 1. Ground Terrain (65m x 65m lush lawn)
-    make_box("Ground_Lawn", (70.0, 70.0, 0.20), (0.0, 0.0, -0.10), mat=mats["grass"], col=col_yard)
+    fx = L * 0.5 + 9.0
+    fy_n = W * 0.5 + (9.5 if include_pool else 6.5)
+    fy_s = -W * 0.5 - 9.5
+    fence_h = 1.45
+
+    # 1. Expanded 240m x 240m Terrain with Subtle Procedural Rolling Hills outside r > 22m
+    terrain_mesh = bpy.data.meshes.new("Terrain_240m")
+    bm = bmesh.new()
+    bmesh.ops.create_grid(bm, x_segments=72, y_segments=72, size=120.0)
+    road_y_min = fy_s - 12.0
+    road_y_max = fy_s + 1.5
+    for v in bm.verts:
+        vx, vy = v.co.x, v.co.y
+        r = math.hypot(vx, vy)
+        # Keep yard (r <= 22m) and neighborhood road corridor completely flat
+        if r > 22.0 and not (road_y_min <= vy <= road_y_max):
+            t = min(1.0, (r - 22.0) / 34.0)
+            smooth = t * t * (3.0 - 2.0 * t)
+            # Also taper smoothly away from road edges
+            road_dist = min(abs(vy - road_y_min), abs(vy - road_y_max))
+            road_t = min(1.0, road_dist / 10.0)
+            road_smooth = road_t * road_t * (3.0 - 2.0 * road_t)
+            hill = (
+                1.9 * math.sin(vx * 0.045 + 0.6) * math.cos(vy * 0.040 - 0.3)
+                + 1.15 * math.sin(vx * 0.085 - vy * 0.065 + 1.1)
+                + 0.55 * math.cos(vx * 0.13 + vy * 0.11)
+            )
+            v.co.z = -0.08 + max(-0.35, hill + 1.35) * smooth * road_smooth
+        else:
+            v.co.z = -0.08
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    bm.to_mesh(terrain_mesh)
+    bm.free()
+    terrain_obj = bpy.data.objects.new("Terrain_240m", terrain_mesh)
+    terrain_obj.data.materials.append(mats["meadow"])
+    for p in terrain_obj.data.polygons:
+        p.use_smooth = True
+    link_obj(terrain_obj, col_yard)
+
+    # Crisp manicured yard lawn inside and just around the property perimeter
+    yard_w = fx * 2.0 + 3.0
+    yard_d = (fy_n - fy_s) + 2.5
+    make_box("Ground_Lawn", (yard_w, yard_d, 0.12), (0.0, (fy_n + fy_s) * 0.5, -0.06), mat=mats["grass"], col=col_yard)
+
+    # 1b. Neighborhood Concrete Sidewalk, Raised Curb & Asphalt Road with White Dashed Center Line
+    sw_w = 1.9
+    sw_y = fy_s - 0.15 - sw_w * 0.5
+    make_box("Neighborhood_Sidewalk", (240.0, sw_w, 0.12), (0.0, sw_y, 0.02), mat=mats["sidewalk"], col=col_yard)
+    make_box("Neighborhood_Curb", (240.0, 0.18, 0.16), (0.0, fy_s - 0.15 - sw_w - 0.09, 0.04), mat=mats["sidewalk"], col=col_yard, bevel=0.015)
+
+    road_w = 7.4
+    road_y = fy_s - 0.15 - sw_w - 0.18 - road_w * 0.5
+    make_box("Neighborhood_Asphalt", (240.0, road_w, 0.10), (0.0, road_y, -0.03), mat=mats["asphalt"], col=col_yard)
+    # Shoulder edge lines
+    make_box("Road_Edge_N", (236.0, 0.11, 0.012), (0.0, road_y + road_w * 0.45, 0.022), mat=mats["road_paint"], col=col_yard)
+    make_box("Road_Edge_S", (236.0, 0.11, 0.012), (0.0, road_y - road_w * 0.45, 0.022), mat=mats["road_paint"], col=col_yard)
+    # White dashed center line
+    for dx_line in range(-110, 112, 7):
+        make_box(f"Road_Dash_{dx_line}", (3.2, 0.14, 0.012), (float(dx_line), road_y, 0.022), mat=mats["road_paint"], col=col_yard)
 
     # 2. Perimeter Concrete Walkway Apron around the house
     make_box("House_Apron", (L + 2.0, W + 2.0, 0.08), (0.0, 0.0, 0.04), mat=mats["travertine"], col=col_yard, bevel=0.01)
 
-    # 3. Front Driveway & Stone Paver Path (South side, -Y)
-    path_len = 9.0
-    make_box("Front_Path", (2.4, path_len, 0.06), (0.0, -W * 0.5 - 1.0 - path_len * 0.5, 0.03), mat=mats["paver"], col=col_yard)
+    # 3. Front Driveway & Stone Paver Path (South side, -Y, extending through gate to sidewalk)
+    path_y0 = -W * 0.5 - 1.0
+    path_y1 = fy_s - 0.25
+    path_len = abs(path_y0 - path_y1)
+    make_box("Front_Path", (2.6, path_len, 0.065), (0.0, (path_y0 + path_y1) * 0.5, 0.032), mat=mats["paver"], col=col_yard)
+    # Concrete driveway apron over sidewalk to asphalt road
+    make_box("Driveway_Apron", (3.6, sw_w + 0.55, 0.09), (0.0, sw_y - 0.05, 0.042), mat=mats["paver"], col=col_yard, bevel=0.01)
 
-    # Architectural pathway bollard lights along the front path!
+    # Architectural pathway bollard lights along the front path
     for i in range(4):
-        by = -W * 0.5 - 2.6 - i * 2.1
-        for sx in (-1.45, 1.45):
-            make_box(f"Bollard_{i}_{sx}", (0.11, 0.11, 0.68), (sx, by, 0.34), mat=mats["dark_metal"], col=col_yard, bevel=0.01)
-            make_box(f"BollardLED_{i}_{sx}", (0.115, 0.115, 0.12), (sx, by, 0.56), mat=mats["warm_led"], col=col_yard)
+        by = -W * 0.5 - 2.4 - i * 1.95
+        for sx in (-1.55, 1.55):
+            make_box(f"Bollard_{i}_{sx}", (0.11, 0.11, 0.66), (sx, by, 0.33), mat=mats["dark_metal"], col=col_yard, bevel=0.01)
+            make_box(f"BollardLED_{i}_{sx}", (0.115, 0.115, 0.11), (sx, by, 0.54), mat=mats["warm_led"], col=col_yard)
             if i % 2 == 0:
                 ld = bpy.data.lights.new(f"Light_Bollard_{i}_{sx}", type="POINT")
                 ld.energy = 28.0
                 ld.color = (1.0, 0.72, 0.38)
                 ld.shadow_soft_size = 0.15
                 lo = bpy.data.objects.new(f"Light_Bollard_{i}_{sx}", ld)
-                lo.location = (sx, by, 0.58)
+                lo.location = (sx, by, 0.56)
                 link_obj(lo, col_yard)
                 lights_list.append(("exterior", lo, 28.0))
+
+    # Neat Stone Planter Boxes with Ornamental Bushes along Front Walkway (low z < 0.85m, never blocks facade!)
+    rng = random.Random(2027)
+    planter_ys = [-W * 0.5 - 3.3, -W * 0.5 - 6.8]
+    for pi, py_box in enumerate(planter_ys):
+        for sx in (-2.25, 2.25):
+            make_box(f"Planter_Base_{pi}_{sx}", (0.72, 1.65, 0.38), (sx, py_box, 0.19), mat=mats["stone_plinth"], col=col_yard, bevel=0.015)
+            make_box(f"Planter_Cap_{pi}_{sx}", (0.78, 1.72, 0.05), (sx, py_box, 0.40), mat=mats["travertine"], col=col_yard, bevel=0.01)
+            make_box(f"Planter_Soil_{pi}_{sx}", (0.60, 1.52, 0.06), (sx, py_box, 0.38), mat=mats["soil"], col=col_yard)
+            for bi, by_off in enumerate((-0.44, 0.0, 0.44)):
+                build_ornamental_bush(
+                    f"Planter_Bush_{pi}_{sx}_{bi}",
+                    (sx, py_box + by_off, 0.42),
+                    0.26 + rng.uniform(-0.03, 0.04),
+                    rng,
+                    mats["foliage_sage"] if (pi + bi) % 2 == 0 else mats["foliage_olive"],
+                    col_yard,
+                )
 
     # 4. Outdoor Wooden Terrace / Deck + Modern Pergola (East side, +X)
     deck_w = 4.4
@@ -1218,21 +1473,18 @@ def build_outdoor_living(L, W, plinth_h, include_pool, mats, col_yard, lights_li
     for ix, px in enumerate(post_x):
         for iy, py in enumerate(post_y):
             make_box(f"Pergola_Post_{ix}_{iy}", (0.13, 0.13, perg_h), (px, py, deck_z + perg_h * 0.5), mat=mats["dark_metal"], col=col_yard)
-    # Perimeter top beams
     beam_z = deck_z + perg_h
     make_box("Pergola_Beam_W", (0.14, deck_d * 0.94, 0.18), (post_x[0], dy, beam_z), mat=mats["dark_metal"], col=col_yard)
     make_box("Pergola_Beam_E", (0.14, deck_d * 0.94, 0.18), (post_x[1], dy, beam_z), mat=mats["dark_metal"], col=col_yard)
     make_box("Pergola_Beam_S", (deck_w * 0.94, 0.14, 0.18), (dx, post_y[0], beam_z), mat=mats["dark_metal"], col=col_yard)
     make_box("Pergola_Beam_N", (deck_w * 0.94, 0.14, 0.18), (dx, post_y[1], beam_z), mat=mats["dark_metal"], col=col_yard)
-    # Warm LED under pergola front/side beams
     make_box("Pergola_LED", (deck_w * 0.84, 0.03, 0.018), (dx, post_y[0], beam_z - 0.10), mat=mats["warm_led"], col=col_yard)
-    # Timber louvers across pergola roof
     n_louvers = 14
     for i in range(n_louvers):
         ly = post_y[0] + 0.25 + (post_y[1] - post_y[0] - 0.50) * (i / max(1, n_louvers - 1))
         make_box(f"Pergola_Slat_{i}", (deck_w * 0.86, 0.06, 0.12), (dx, ly, beam_z + 0.02), mat=mats["wood_oak"], col=col_yard)
 
-    # Glass balustrade on East & South edges of deck
+    # Glass balustrade on East edge of deck
     make_box("Deck_Glass_E", (0.022, deck_d * 0.84, 0.88), (dx + deck_w * 0.46, dy, deck_z + 0.46), mat=mats["glass"], col=col_yard)
     make_box("Deck_Rail_E", (0.045, deck_d * 0.88, 0.04), (dx + deck_w * 0.46, dy, deck_z + 0.92), mat=mats["dark_metal"], col=col_yard)
 
@@ -1243,7 +1495,6 @@ def build_outdoor_living(L, W, plinth_h, include_pool, mats, col_yard, lights_li
         make_box(f"LoungeChair_Back_{sy}", (0.20, 0.76, 0.48), (dx + 0.32, dy + sy, deck_z + 0.62), mat=mats["linen"], col=col_yard, bevel=0.04)
     make_cylinder("Pergola_Table", 0.36, 0.46, (dx - 0.35, dy, deck_z + 0.23), mat=mats["travertine"], col=col_yard)
 
-    # Warm pergola area light
     pld = bpy.data.lights.new("Light_Pergola", type="POINT")
     pld.energy = 95.0
     pld.color = (1.0, 0.74, 0.42)
@@ -1253,123 +1504,296 @@ def build_outdoor_living(L, W, plinth_h, include_pool, mats, col_yard, lights_li
     link_obj(plo, col_yard)
     lights_list.append(("exterior", plo, 95.0))
 
-    # 5. Backyard Infinity-Style Swimming Pool (North side, +Y)
+    # 5. Backyard Infinity-Style Swimming Pool + Sun Loungers & Umbrellas (North side, +Y)
     if include_pool:
-        pool_w = min(max(5.5, L * 0.65), 9.0)
-        pool_d = 3.8
+        pool_w = min(max(5.8, L * 0.68), 9.2)
+        pool_d = 4.0
         px = 0.0
-        py = W * 0.5 + 4.4
-        # Travertine coping deck
-        make_box("Pool_Deck", (pool_w + 2.4, pool_d + 2.4, 0.14), (px, py, 0.07), mat=mats["travertine"], col=col_yard, bevel=0.015)
-        # Pool basin & water
+        py = W * 0.5 + 4.5
+        make_box("Pool_Deck", (pool_w + 3.0, pool_d + 3.0, 0.14), (px, py, 0.07), mat=mats["travertine"], col=col_yard, bevel=0.015)
         make_box("Pool_Basin", (pool_w, pool_d, 0.12), (px, py, 0.10), mat=mats["pool_tile"], col=col_yard)
         make_box("Pool_Water", (pool_w - 0.06, pool_d - 0.06, 0.08), (px, py, 0.18), mat=mats["pool_water"], col=col_yard)
-        # Underwater turquoise LED strips along North & South pool walls
-        make_box("Pool_LED_N", (pool_w - 0.2, 0.04, 0.04), (px, py + pool_d * 0.5 - 0.06, 0.15), mat=mats["pool_led"], col=col_yard)
-        make_box("Pool_LED_S", (pool_w - 0.2, 0.04, 0.04), (px, py - pool_d * 0.5 + 0.06, 0.15), mat=mats["pool_led"], col=col_yard)
+        make_box("Pool_LED_N", (pool_w - 0.2, 0.05, 0.05), (px, py + pool_d * 0.5 - 0.06, 0.15), mat=mats["pool_led"], col=col_yard)
+        make_box("Pool_LED_S", (pool_w - 0.2, 0.05, 0.05), (px, py - pool_d * 0.5 + 0.06, 0.15), mat=mats["pool_led"], col=col_yard)
 
-        # Underwater turquoise Area Light for dramatic twilight/night glow!
         uld = bpy.data.lights.new("Light_PoolGlow", type="AREA")
         uld.shape = "RECTANGLE"
-        uld.size = pool_w * 0.8
-        uld.size_y = pool_d * 0.7
-        uld.energy = 260.0
-        uld.color = (0.14, 0.90, 0.96)
+        uld.size = pool_w * 0.85
+        uld.size_y = pool_d * 0.75
+        uld.energy = 300.0
+        uld.color = (0.12, 0.90, 0.97)
         ulo = bpy.data.objects.new("Light_PoolGlow", uld)
-        ulo.location = (px, py, 0.26)
-        ulo.rotation_euler = Euler((math.radians(180.0), 0.0, 0.0), "XYZ")  # shine upward onto house/water
+        ulo.location = (px, py, 0.28)
+        ulo.rotation_euler = Euler((math.radians(180.0), 0.0, 0.0), "XYZ")
         link_obj(ulo, col_yard)
-        lights_list.append(("pool", ulo, 260.0))
+        lights_list.append(("pool", ulo, 300.0))
 
-        # 2 Poolside Sun Loungers
-        for sx in (-1.4, 1.4):
-            make_box(f"PoolLounger_{sx}", (0.76, 1.95, 0.26), (px + sx, py + pool_d * 0.5 + 0.78, 0.24), mat=mats["linen"], col=col_yard, bevel=0.04)
+        # 3 Teak & Linen Poolside Sun Loungers along North coping deck
+        for li, sx in enumerate((-2.3, 0.0, 2.3)):
+            ly_l = py + pool_d * 0.5 + 0.88
+            make_box(f"PoolLounger_Frame_{li}", (0.78, 1.98, 0.18), (px + sx, ly_l, 0.23), mat=mats["wood_oak"], col=col_yard, bevel=0.015)
+            make_box(f"PoolLounger_Mat_{li}", (0.72, 1.38, 0.09), (px + sx, ly_l - 0.24, 0.36), mat=mats["linen"], col=col_yard, bevel=0.03)
+            make_box(
+                f"PoolLounger_Back_{li}", (0.72, 0.62, 0.09),
+                (px + sx, ly_l + 0.66, 0.51),
+                mat=mats["linen"], col=col_yard, rotation=(math.radians(-30.0), 0.0, 0.0), bevel=0.03
+            )
 
-    # 6. Sleek Modern Perimeter Fence (Stone base + dark metal slats)
-    fx = L * 0.5 + 9.0
-    fy_n = W * 0.5 + (9.5 if include_pool else 6.5)
-    fy_s = -W * 0.5 - 9.5
-    fence_h = 1.45
-    # North, West, East fences
+        # 2 Architectural Poolside Patio Umbrellas
+        for ui, ux in enumerate((-1.15, 1.15)):
+            uy = py + pool_d * 0.5 + 1.05
+            make_cylinder(f"Umbrella_Base_{ui}", 0.28, 0.08, (px + ux, uy, 0.18), mat=mats["dark_metal"], col=col_yard, segments=16)
+            make_cylinder(f"Umbrella_Pole_{ui}", 0.032, 2.45, (px + ux, uy, 1.38), mat=mats["dark_metal"], col=col_yard, segments=12)
+            # Octagonal shallow cone canopy
+            u_mesh = bpy.data.meshes.new(f"Umbrella_Canopy_{ui}")
+            ubm = bmesh.new()
+            bmesh.ops.create_cone(ubm, cap_ends=True, cap_tris=False, segments=8, radius1=1.35, radius2=0.05, depth=0.38)
+            ubm.to_mesh(u_mesh)
+            ubm.free()
+            u_obj = bpy.data.objects.new(f"Umbrella_Canopy_{ui}", u_mesh)
+            u_obj.location = (px + ux, uy, 2.52)
+            u_obj.data.materials.append(mats["umbrella"])
+            link_obj(u_obj, col_yard)
+
+    # 6. Sleek Modern Perimeter Fence + Modern Dark-Metal Sliding Gate
     make_box("Fence_N", (fx * 2, 0.22, fence_h), (0, fy_n, fence_h * 0.5), mat=mats["stone_plinth"], col=col_yard)
     make_box("Fence_W", (0.22, fy_n - fy_s, fence_h), (-fx, (fy_n + fy_s) * 0.5, fence_h * 0.5), mat=mats["stone_plinth"], col=col_yard)
     make_box("Fence_E", (0.22, fy_n - fy_s, fence_h), (fx, (fy_n + fy_s) * 0.5, fence_h * 0.5), mat=mats["stone_plinth"], col=col_yard)
-    # South fence with driveway gate opening
-    gate_half = 2.0
+    gate_half = 2.05
     seg_w = fx - gate_half
     make_box("Fence_SL", (seg_w, 0.22, fence_h * 0.85), (-gate_half - seg_w * 0.5, fy_s, fence_h * 0.425), mat=mats["stone_plinth"], col=col_yard)
     make_box("Fence_SR", (seg_w, 0.22, fence_h * 0.85), (gate_half + seg_w * 0.5, fy_s, fence_h * 0.425), mat=mats["stone_plinth"], col=col_yard)
-    # Gate pillars
     for sx in (-gate_half, gate_half):
         make_box(f"GatePillar_{sx}", (0.48, 0.48, fence_h + 0.35), (sx, fy_s, (fence_h + 0.35) * 0.5), mat=mats["stone_plinth"], col=col_yard, bevel=0.02)
+        make_box(f"GatePillarCap_{sx}", (0.54, 0.54, 0.06), (sx, fy_s, fence_h + 0.38), mat=mats["dark_metal"], col=col_yard, bevel=0.01)
+        make_box(f"GatePillarLED_{sx}", (0.44, 0.44, 0.03), (sx, fy_s, fence_h + 0.33), mat=mats["warm_led"], col=col_yard)
 
-    # 7. Procedural Multi-Cluster Architectural Trees & Shrubs (placed outside hero sightlines!)
-    rng = random.Random(2027)
+    # Modern dark-metal horizontal louvered sliding gate aligned with front stone walkway (slid slightly open for welcoming look)
+    gate_w = gate_half * 2.0 - 0.16
+    gate_h = fence_h * 0.88
+    gate_x = -0.65  # slid slightly left on its steel rail
+    gate_y = fy_s + 0.16
+    make_box("Gate_Track", (gate_w * 1.9, 0.06, 0.03), (-gate_w * 0.35, gate_y, 0.015), mat=mats["dark_metal"], col=col_yard)
+    make_box("Gate_Frame_T", (gate_w, 0.07, 0.07), (gate_x, gate_y, gate_h), mat=mats["dark_metal"], col=col_yard)
+    make_box("Gate_Frame_B", (gate_w, 0.07, 0.07), (gate_x, gate_y, 0.08), mat=mats["dark_metal"], col=col_yard)
+    make_box("Gate_Frame_L", (0.07, 0.07, gate_h), (gate_x - gate_w * 0.5, gate_y, gate_h * 0.5 + 0.04), mat=mats["dark_metal"], col=col_yard)
+    make_box("Gate_Frame_R", (0.07, 0.07, gate_h), (gate_x + gate_w * 0.5, gate_y, gate_h * 0.5 + 0.04), mat=mats["dark_metal"], col=col_yard)
+    for gi in range(9):
+        gz = 0.19 + gi * ((gate_h - 0.28) / 8.0)
+        make_box(f"Gate_Slat_{gi}", (gate_w - 0.10, 0.035, 0.075), (gate_x, gate_y, gz), mat=mats["dark_metal"], col=col_yard, bevel=0.005)
+
+    # 7. Detailed Architectural Trees & Mediterranean Cypresses
+    # STRICT RULE: Placed ONLY behind house (y > W * 0.45) & far back corners,
+    # keeping front SE/SW hero sightlines AND NE aerial pool sightline 100% clear!
     tree_spots = [
-        (-L * 0.5 - 5.2, W * 0.5 + 3.8, 1.15),
-        (-L * 0.5 - 6.0, -1.2, 1.00),
-        (L * 0.5 + 6.8, W * 0.5 + 4.5, 1.25),
-        (L * 0.5 + 7.2, -W * 0.5 - 4.8, 0.95),
-        (-L * 0.5 - 5.8, -W * 0.5 - 5.5, 1.05),
-        (-2.5, fy_n - 1.6, 1.30),
-        (4.2, fy_n - 1.8, 1.10),
+        (-L * 0.5 - 6.2, W * 0.5 + 5.2, 1.18),
+        (-L * 0.5 - 6.6, W * 0.48, 1.02),
+        (-3.6, fy_n - 1.6, 1.15),
+        (3.6, fy_n - 1.7, 1.08),
+        (L * 0.5 + 7.2, W * 0.48, 1.05),
     ]
     for idx, (tx, ty, sc) in enumerate(tree_spots):
         build_procedural_tree(f"Tree_{idx}", (tx, ty, 0.0), sc, rng, mats, col_yard)
 
-    # Sculpted ornamental bushes along house corners
+    # Tall Slender Mediterranean Cypresses along North & West fences (keeping NE aerial corridor open!)
+    cypress_spots = [
+        (-fx + 1.2, fy_n - 1.1, 1.15),
+        (-fx + 3.4, fy_n - 1.1, 1.02),
+        (-fx + 5.8, fy_n - 1.1, 1.10),
+        (0.0, fy_n - 1.1, 1.08),
+        (5.6, fy_n - 1.1, 1.00),
+        (-fx + 1.1, W * 0.5 + 4.0, 1.05),
+        (-fx + 1.1, W * 0.5 + 1.5, 0.96),
+        (fx - 1.1, W * 0.5 + 2.8, 1.02),
+    ]
+    for idx, (cx, cy, csc) in enumerate(cypress_spots):
+        build_cypress_tree(f"Cypress_{idx}", (cx, cy, 0.0), csc, rng, mats, col_yard)
+
+    # Low ruffled ornamental corner bushes tucked beside the rear & side house corners
     shrub_spots = [
-        (-L * 0.5 - 1.4, -W * 0.5 - 0.8, 0.55),
-        (L * 0.5 + 1.4, -W * 0.5 - 0.8, 0.52),
-        (-L * 0.5 - 1.4, W * 0.5 + 0.9, 0.60),
-        (L * 0.5 + 1.6, W * 0.5 + 1.1, 0.58),
+        (-L * 0.5 - 1.35, -W * 0.5 - 0.75, 0.42),
+        (L * 0.5 + 1.35, -W * 0.5 - 0.75, 0.40),
+        (-L * 0.5 - 1.35, W * 0.5 + 0.95, 0.48),
+        (L * 0.5 + 1.55, W * 0.5 + 1.10, 0.46),
     ]
     for idx, (sx, sy, sr) in enumerate(shrub_spots):
-        mesh = bpy.data.meshes.new(f"Shrub_{idx}")
-        bm = bmesh.new()
-        bmesh.ops.create_icosphere(bm, subdivisions=2, radius=sr)
-        for v in bm.verts:
-            v.co.x *= 1.25 + rng.uniform(-0.12, 0.12)
-            v.co.y *= 1.15 + rng.uniform(-0.12, 0.12)
-            v.co.z *= 0.72 + rng.uniform(-0.08, 0.08)
-        bm.to_mesh(mesh)
-        bm.free()
-        obj = bpy.data.objects.new(f"Shrub_{idx}", mesh)
-        obj.location = (sx, sy, sr * 0.52)
-        obj.data.materials.append(mats["foliage"])
-        for p in obj.data.polygons:
-            p.use_smooth = True
-        link_obj(obj, col_yard)
+        build_ornamental_bush(
+            f"Shrub_{idx}", (sx, sy, 0.0), sr, rng,
+            mats["foliage_olive"] if idx % 2 == 0 else mats["foliage_sage"], col_yard
+        )
+
+
+def _add_ruffled_leaf_puff(bm, center, rad, rng):
+    """Append a multi-frequency ruffled organic leaf cluster to an existing BMesh."""
+    res = bmesh.ops.create_icosphere(bm, subdivisions=2, radius=rad)
+    verts = res["verts"]
+    px, py, pz = rng.uniform(0, 6.28), rng.uniform(0, 6.28), rng.uniform(0, 6.28)
+    for v in verts:
+        n = v.co.normalized() if v.co.length > 1e-6 else Vector((0.0, 0.0, 1.0))
+        wave = (
+            0.16 * math.sin(n.x * 5.5 + px) * math.cos(n.y * 5.2 + py)
+            + 0.11 * math.sin(n.z * 6.8 + pz)
+            + rng.uniform(-0.12, 0.12)
+        )
+        v.co.x *= 1.08 + wave
+        v.co.y *= 1.08 + wave
+        v.co.z *= 0.82 + wave * 0.8
+        v.co += Vector(center)
+
+
+def build_ornamental_bush(name, loc, radius, rng, mat, col):
+    """Build a crisp multi-cluster ruffled ornamental shrub (no Play-Doh blobs)."""
+    mesh = bpy.data.meshes.new(name)
+    bm = bmesh.new()
+    n_puffs = 7
+    for i in range(n_puffs):
+        ang = (2.0 * math.pi * i / max(1, n_puffs - 1)) + rng.uniform(-0.25, 0.25)
+        dist = 0.0 if i == 0 else radius * rng.uniform(0.38, 0.65)
+        ox = math.cos(ang) * dist
+        oy = math.sin(ang) * dist
+        oz = radius * (0.68 if i == 0 else rng.uniform(0.38, 0.56))
+        pr = radius * (0.62 if i == 0 else rng.uniform(0.42, 0.58))
+        _add_ruffled_leaf_puff(bm, (ox, oy, oz), pr, rng)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    bm.to_mesh(mesh)
+    bm.free()
+    obj = bpy.data.objects.new(name, mesh)
+    obj.location = loc
+    obj.data.materials.append(mat)
+    for p in obj.data.polygons:
+        p.use_smooth = True
+    link_obj(obj, col)
 
 
 def build_procedural_tree(name, loc, scale, rng, mats, col):
+    """Build a detailed architectural tree: tapered bark trunk, 5 angled secondary branches, and 24 ruffled leaf clusters in 3 natural green shades."""
     tx, ty, tz = loc
-    trunk_h = 2.6 * scale
-    make_cylinder(f"{name}_Trunk", 0.16 * scale, trunk_h, (tx, ty, tz + trunk_h * 0.5), mat=mats["bark"], col=col, segments=10)
-    # 5 organic foliage clusters
-    offsets = [
-        (0.0, 0.0, trunk_h + 1.05 * scale, 1.45 * scale),
-        (0.85 * scale, 0.45 * scale, trunk_h + 0.55 * scale, 1.05 * scale),
-        (-0.80 * scale, 0.55 * scale, trunk_h + 0.60 * scale, 1.10 * scale),
-        (0.45 * scale, -0.82 * scale, trunk_h + 0.50 * scale, 1.00 * scale),
-        (-0.55 * scale, -0.70 * scale, trunk_h + 0.68 * scale, 0.98 * scale),
-    ]
-    for ci, (ox, oy, oz, rad) in enumerate(offsets):
-        mesh = bpy.data.meshes.new(f"{name}_Crown_{ci}")
-        bm = bmesh.new()
-        bmesh.ops.create_icosphere(bm, subdivisions=2, radius=rad)
-        for v in bm.verts:
-            v.co.x *= 1.0 + rng.uniform(-0.14, 0.14)
-            v.co.y *= 1.0 + rng.uniform(-0.14, 0.14)
-            v.co.z *= 0.85 + rng.uniform(-0.12, 0.12)
-        bm.to_mesh(mesh)
-        bm.free()
-        obj = bpy.data.objects.new(f"{name}_Crown_{ci}", mesh)
-        obj.location = (tx + ox, ty + oy, tz + oz)
-        obj.data.materials.append(mats["foliage"])
-        for p in obj.data.polygons:
+    trunk_h = 2.55 * scale
+
+    # 1. Tapered bark trunk with subtle organic curve
+    t_mesh = bpy.data.meshes.new(f"{name}_Trunk")
+    tbm = bmesh.new()
+    bmesh.ops.create_cone(
+        tbm, cap_ends=True, cap_tris=False, segments=12,
+        radius1=0.20 * scale, radius2=0.075 * scale, depth=trunk_h
+    )
+    lean_x = rng.uniform(-0.08, 0.08) * scale
+    lean_y = rng.uniform(-0.08, 0.08) * scale
+    for v in tbm.verts:
+        frac = (v.co.z + trunk_h * 0.5) / max(0.01, trunk_h)
+        v.co.x += lean_x * frac * frac
+        v.co.y += lean_y * frac * frac
+    tbm.to_mesh(t_mesh)
+    tbm.free()
+    t_obj = bpy.data.objects.new(f"{name}_Trunk", t_mesh)
+    t_obj.location = (tx, ty, tz + trunk_h * 0.5)
+    t_obj.data.materials.append(mats["bark"])
+    for p in t_obj.data.polygons:
+        p.use_smooth = True
+    link_obj(t_obj, col)
+
+    # 2. 5 Angled Secondary Branches radiating from upper trunk
+    branch_tips = []
+    n_branches = 5
+    base_ang = rng.uniform(0.0, 2.0 * math.pi)
+    for bi in range(n_branches):
+        az = base_ang + (2.0 * math.pi * bi / n_branches) + rng.uniform(-0.28, 0.28)
+        elev = math.radians(rng.uniform(32.0, 52.0))
+        b_len = rng.uniform(1.15, 1.65) * scale
+        z_start = trunk_h * rng.uniform(0.56, 0.86)
+        p0 = Vector((lean_x * 0.6, lean_y * 0.6, z_start))
+        bdir = Vector((math.cos(az) * math.cos(elev), math.sin(az) * math.cos(elev), math.sin(elev)))
+        p1 = p0 + bdir * b_len
+        branch_tips.append(p1)
+
+        b_mesh = bpy.data.meshes.new(f"{name}_Branch_{bi}")
+        bbm = bmesh.new()
+        bmesh.ops.create_cone(
+            bbm, cap_ends=True, cap_tris=False, segments=8,
+            radius1=0.072 * scale, radius2=0.024 * scale, depth=b_len
+        )
+        bbm.to_mesh(b_mesh)
+        bbm.free()
+        b_obj = bpy.data.objects.new(f"{name}_Branch_{bi}", b_mesh)
+        b_obj.location = Vector((tx, ty, tz)) + (p0 + p1) * 0.5
+        b_obj.rotation_euler = bdir.normalized().to_track_quat("Z", "Y").to_euler()
+        b_obj.data.materials.append(mats["bark"])
+        for p in b_obj.data.polygons:
             p.use_smooth = True
-        link_obj(obj, col)
+        link_obj(b_obj, col)
+
+    # 3. 24 Small Subdivided Ruffled Leaf Clusters grouped into 3 natural green shades (olive / emerald / sage)
+    shade_keys = ["foliage_olive", "foliage_emerald", "foliage_sage"]
+    shade_bms = [bmesh.new(), bmesh.new(), bmesh.new()]
+    cluster_idx = 0
+
+    # 3 clusters around each of the 5 branch tips = 15 clusters
+    for tip in branch_tips:
+        for sub in range(3):
+            ox = tip.x + rng.uniform(-0.55, 0.55) * scale
+            oy = tip.y + rng.uniform(-0.55, 0.55) * scale
+            oz = tip.z + rng.uniform(-0.18, 0.52) * scale
+            rad = rng.uniform(0.38, 0.62) * scale
+            _add_ruffled_leaf_puff(shade_bms[cluster_idx % 3], (ox, oy, oz), rad, rng)
+            cluster_idx += 1
+
+    # 9 upper crown dome clusters for lush architectural silhouette = 24 total clusters
+    for ci in range(9):
+        az = (2.0 * math.pi * ci / 9.0) + rng.uniform(-0.25, 0.25)
+        dist = rng.uniform(0.0, 0.95) * scale if ci > 0 else 0.0
+        ox = lean_x + math.cos(az) * dist
+        oy = lean_y + math.sin(az) * dist
+        oz = trunk_h + rng.uniform(0.55, 1.48) * scale
+        rad = rng.uniform(0.42, 0.66) * scale
+        _add_ruffled_leaf_puff(shade_bms[cluster_idx % 3], (ox, oy, oz), rad, rng)
+        cluster_idx += 1
+
+    for si, skey in enumerate(shade_keys):
+        cmesh = bpy.data.meshes.new(f"{name}_Leaves_{si}")
+        bmesh.ops.recalc_face_normals(shade_bms[si], faces=shade_bms[si].faces)
+        shade_bms[si].to_mesh(cmesh)
+        shade_bms[si].free()
+        cobj = bpy.data.objects.new(f"{name}_Leaves_{si}", cmesh)
+        cobj.location = (tx, ty, tz)
+        cobj.data.materials.append(mats[skey])
+        for p in cobj.data.polygons:
+            p.use_smooth = True
+        link_obj(cobj, col)
+
+
+def build_cypress_tree(name, loc, scale, rng, mats, col):
+    """Build a tall slender Mediterranean cypress tree with layered ruffled foliage tiers."""
+    tx, ty, tz = loc
+    trunk_h = 1.15 * scale
+    make_cylinder(f"{name}_Trunk", 0.075 * scale, trunk_h, (tx, ty, tz + trunk_h * 0.5), mat=mats["bark"], col=col, segments=10)
+
+    cmesh = bpy.data.meshes.new(f"{name}_Foliage")
+    bm = bmesh.new()
+    n_tiers = 11
+    total_h = 5.2 * scale
+    for ti in range(n_tiers):
+        frac = ti / float(n_tiers - 1)
+        z_t = 0.85 * scale + frac * total_h
+        # Slender flame profile: widest around 25-35%, tapering smoothly to a fine tip
+        profile = math.sin(math.pi * (0.14 + 0.84 * frac)) ** 0.72 * (1.0 - 0.55 * frac)
+        rad = max(0.14 * scale, 0.58 * scale * profile)
+        ox = rng.uniform(-0.06, 0.06) * scale
+        oy = rng.uniform(-0.06, 0.06) * scale
+        res = bmesh.ops.create_icosphere(bm, subdivisions=2, radius=rad)
+        for v in res["verts"]:
+            v.co.x *= 1.0 + rng.uniform(-0.18, 0.18)
+            v.co.y *= 1.0 + rng.uniform(-0.18, 0.18)
+            v.co.z *= 1.55 + rng.uniform(-0.15, 0.15)
+            v.co += Vector((ox, oy, z_t))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    bm.to_mesh(cmesh)
+    bm.free()
+    cobj = bpy.data.objects.new(f"{name}_Foliage", cmesh)
+    cobj.location = (tx, ty, tz)
+    cobj.data.materials.append(mats["foliage_cypress"])
+    for p in cobj.data.polygons:
+        p.use_smooth = True
+    link_obj(cobj, col)
 
 
 # ---------------------------------------------------------------------------
@@ -1405,57 +1829,74 @@ def configure_world(scene, mode, hdri_path="", sun_rot_z_deg=35.0):
         nt.links.new(mp.outputs["Vector"], env.inputs["Vector"])
         nt.links.new(env.outputs["Color"], bg.inputs["Color"])
         if mode == "day":
-            bg.inputs["Strength"].default_value = 1.05
-            scene.view_settings.exposure = -0.15
+            bg.inputs["Strength"].default_value = 0.90
+            scene.view_settings.exposure = 0.0
         elif mode == "sunset":
-            bg.inputs["Strength"].default_value = 0.95
-            scene.view_settings.exposure = 0.10
+            bg.inputs["Strength"].default_value = 0.78
+            scene.view_settings.exposure = 0.0
         elif mode == "night":
-            bg.inputs["Strength"].default_value = 0.24
-            scene.view_settings.exposure = 0.55
+            bg.inputs["Strength"].default_value = 0.34
+            scene.view_settings.exposure = 0.0
     else:
         sky = nt.nodes.new("ShaderNodeTexSky")
         sky.sky_type = "NISHITA"
         sky.sun_disc = True
         sky.sun_rotation = math.radians(sun_rot_z_deg)
         nt.links.new(sky.outputs["Color"], bg.inputs["Color"])
-        if mode == "day" or mode == "cutaway":
-            sky.sun_elevation = math.radians(38.0 if mode == "day" else 52.0)
+        if mode == "cutaway":
+            sky.sun_elevation = math.radians(52.0)
             sky.air_density = 1.1
             sky.dust_density = 1.0
-            bg.inputs["Strength"].default_value = 0.35
-            scene.view_settings.exposure = -0.25
+            bg.inputs["Strength"].default_value = 0.22
+            scene.view_settings.exposure = -0.75
+        elif mode == "day":
+            sky.sun_elevation = math.radians(38.0)
+            sky.air_density = 1.1
+            sky.dust_density = 1.0
+            bg.inputs["Strength"].default_value = 0.30
+            scene.view_settings.exposure = 0.0
         elif mode == "sunset":
-            sky.sun_elevation = math.radians(7.0)
+            sky.sun_elevation = math.radians(11.0)
             sky.air_density = 1.6
             sky.dust_density = 2.2
-            bg.inputs["Strength"].default_value = 0.45
+            bg.inputs["Strength"].default_value = 0.42
             scene.view_settings.exposure = 0.0
         elif mode == "night":
             sky.sun_elevation = math.radians(-5.0)
             sky.air_density = 1.8
             sky.dust_density = 1.0
-            bg.inputs["Strength"].default_value = 0.08
-            scene.view_settings.exposure = 0.65
+            bg.inputs["Strength"].default_value = 0.14
+            scene.view_settings.exposure = 0.0
 
 
 def set_lighting_mood(mode, mats, lights_list):
-    """Dynamically scale warm architectural LEDs, interior lamps, and pool glow per mood."""
-    if mode in ("day", "cutaway"):
+    """Dynamically scale warm architectural LEDs, interior lamps, pool glow, and golden-hour raking sun per mood."""
+    if mode == "cutaway":
+        set_emission_strength(mats["warm_led"], 1.0)
+        set_emission_strength(mats["pool_led"], 3.5)
+        mult_int, mult_ext, mult_pool, mult_sun = 0.15, 0.05, 0.30, 0.0
+    elif mode == "day":
         set_emission_strength(mats["warm_led"], 1.5)
-        set_emission_strength(mats["pool_led"], 2.0)
-        mult_int, mult_ext, mult_pool = 0.25, 0.10, 0.15
+        set_emission_strength(mats["pool_led"], 5.5)
+        mult_int, mult_ext, mult_pool, mult_sun = 0.25, 0.10, 0.45, 0.0
     elif mode == "sunset":
-        set_emission_strength(mats["warm_led"], 10.0)
-        set_emission_strength(mats["pool_led"], 11.0)
-        mult_int, mult_ext, mult_pool = 1.25, 1.10, 1.00
+        set_emission_strength(mats["warm_led"], 11.0)
+        set_emission_strength(mats["pool_led"], 12.0)
+        mult_int, mult_ext, mult_pool, mult_sun = 1.35, 1.15, 1.10, 1.0
     else:  # night
-        set_emission_strength(mats["warm_led"], 18.0)
-        set_emission_strength(mats["pool_led"], 16.0)
-        mult_int, mult_ext, mult_pool = 2.10, 1.85, 1.65
+        set_emission_strength(mats["warm_led"], 24.0)
+        set_emission_strength(mats["pool_led"], 20.0)
+        mult_int, mult_ext, mult_pool, mult_sun = 2.80, 2.50, 2.20, 0.0
 
     for group, lo, base_energy in lights_list:
-        m = mult_int if group == "interior" else (mult_pool if group == "pool" else mult_ext)
+        if group == "interior":
+            m = mult_int
+        elif group == "pool":
+            m = mult_pool
+        elif group == "sunset_sun":
+            m = mult_sun
+        else:
+            m = mult_ext
         lo.data.energy = base_energy * m
 
 
@@ -1657,7 +2098,18 @@ def main():
     )
     render_shot("01_hero_day.png", cam_hero, "day", args.hdri_day, 35.0, preset["samples"])
 
-    # 2. Golden Hour Opposite 3/4 Angle (South-West warm sunset)
+    # Dedicated Warm Low-Angle Golden Hour SUN lamp (11° elevation raking across front brick + pergola louvers)
+    gh_sun_data = bpy.data.lights.new("Sun_GoldenHour", type="SUN")
+    gh_sun_data.energy = 4.2
+    gh_sun_data.color = (1.0, 0.68, 0.38)
+    gh_sun_data.angle = math.radians(1.6)
+    gh_sun_obj = bpy.data.objects.new("Sun_GoldenHour", gh_sun_data)
+    sun_from = Vector((0.84, -0.54, math.tan(math.radians(11.0)))).normalized()
+    gh_sun_obj.rotation_euler = (-sun_from).to_track_quat("-Z", "Y").to_euler()
+    link_obj(gh_sun_obj, col_yard)
+    lights_list.append(("sunset_sun", gh_sun_obj, 4.2))
+
+    # 2. Golden Hour Opposite 3/4 Angle (South-West warm sunset with dramatic raking sunlight)
     cam_sunset = create_camera(
         "Cam_GoldenHour",
         (-radius * 1.18, -radius * 1.35, plinth_h + H * 0.78),
@@ -1673,7 +2125,7 @@ def main():
     )
     render_shot("03_night_lit.png", cam_night, "night", args.hdri_night, 45.0, preset["samples"])
 
-    # 4. 3D Cutaway Floor Plan (Hide Roof & Ceiling collection!)
+    # 4. 3D Cutaway Floor Plan (Hide Roof & Ceiling collection, crisp balanced exposure!)
     col_roof.hide_render = True
     cam_cutaway = create_camera(
         "Cam_Cutaway3D",
@@ -1684,11 +2136,11 @@ def main():
     render_shot("04_cutaway_3d.png", cam_cutaway, "cutaway", "", 40.0, preset["cutaway_samples"])
     col_roof.hide_render = False
 
-    # 5. Aerial Drone Yard View (Shows full house, roof, pergola, trees, path & pool)
+    # 5. Aerial Drone Yard View — North-East / Rear-Right elevated 3/4 angle showcasing roof, pergola & glowing pool!
     cam_aerial = create_camera(
         "Cam_AerialYard",
-        (radius * 1.35, -radius * 1.25, roof_peak + max(L, W) * 0.82),
-        (0.6, 1.2 if include_pool else 0.0, plinth_h + 0.8),
+        (radius * 1.45, radius * 1.25, roof_peak + max(L, W) * 0.72),
+        (0.5, 0.8, plinth_h + 0.6),
         lens=28.0, use_dof=False
     )
     render_shot("05_aerial_yard.png", cam_aerial, "day", args.hdri_day, 35.0, preset["samples"])

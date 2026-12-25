@@ -1,0 +1,615 @@
+<!DOCTYPE html>
+<html lang="az">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Nibras Planner 3D — 2027 İnteraktiv Veb Vitrin</title>
+  <style>
+    :root {
+      --bg: #0b0f17;
+      --panel: rgba(15, 22, 34, 0.84);
+      --border: rgba(255, 255, 255, 0.10);
+      --text: #eef2f8;
+      --muted: #93a3ba;
+      --accent: #38bdf8;
+      --accent-warm: #f59e0b;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      height: 100%;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      overflow: hidden;
+    }
+    header {
+      position: fixed;
+      top: 0; left: 0; right: 0;
+      height: 60px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 20px;
+      background: var(--panel);
+      backdrop-filter: blur(14px);
+      border-bottom: 1px solid var(--border);
+      z-index: 30;
+      gap: 12px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 700;
+      letter-spacing: 0.2px;
+      white-space: nowrap;
+    }
+    .brand .dot {
+      width: 10px; height: 10px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, var(--accent), var(--accent-warm));
+      box-shadow: 0 0 12px var(--accent);
+    }
+    .brand small {
+      font-weight: 500;
+      color: var(--muted);
+      font-size: 12px;
+    }
+    .tabs {
+      display: flex;
+      background: rgba(255,255,255,0.05);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 3px;
+      gap: 4px;
+    }
+    .tab-btn {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      padding: 7px 14px;
+      border-radius: 7px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.18s ease;
+    }
+    .tab-btn.active {
+      background: var(--accent);
+      color: #06131f;
+    }
+    .actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .btn {
+      border: 1px solid var(--border);
+      background: rgba(255,255,255,0.06);
+      color: var(--text);
+      padding: 7px 12px;
+      border-radius: 8px;
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .btn:hover { background: rgba(255,255,255,0.12); border-color: rgba(255,255,255,0.22); }
+    .btn.active { background: rgba(56, 189, 248, 0.22); border-color: var(--accent); color: #bae6fd; }
+
+    #viewer-panel {
+      position: fixed;
+      inset: 60px 0 0 0;
+      display: block;
+    }
+    #canvas-host {
+      width: 100%;
+      height: 100%;
+      position: relative;
+    }
+    .hud-controls {
+      position: absolute;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 8px;
+      padding: 10px 14px;
+      background: var(--panel);
+      backdrop-filter: blur(14px);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      z-index: 20;
+      max-width: calc(100vw - 24px);
+    }
+    .status-pill {
+      position: absolute;
+      top: 16px;
+      left: 16px;
+      padding: 8px 13px;
+      border-radius: 10px;
+      background: var(--panel);
+      backdrop-filter: blur(10px);
+      border: 1px solid var(--border);
+      font-size: 12.5px;
+      color: var(--muted);
+      z-index: 20;
+      max-width: 420px;
+    }
+    .status-pill strong { color: var(--text); }
+    .drop-overlay {
+      position: absolute;
+      inset: 16px;
+      border: 2px dashed var(--accent);
+      border-radius: 18px;
+      background: rgba(11, 15, 23, 0.85);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      flex-direction: column;
+      gap: 8px;
+      z-index: 40;
+      pointer-events: none;
+      font-size: 18px;
+      font-weight: 600;
+    }
+    .drop-overlay.show { display: flex; }
+
+    #gallery-panel {
+      position: fixed;
+      inset: 60px 0 0 0;
+      overflow-y: auto;
+      padding: 28px 24px 64px;
+      display: none;
+      background: radial-gradient(circle at top right, rgba(56,189,248,0.08), transparent 45%), var(--bg);
+    }
+    #gallery-panel.active { display: block; }
+    .gallery-wrap {
+      max-width: 1320px;
+      margin: 0 auto;
+    }
+    .gallery-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 22px;
+    }
+    .gallery-head h1 { font-size: 24px; font-weight: 700; }
+    .gallery-head p { color: var(--muted); font-size: 14px; margin-top: 4px; }
+    .video-card {
+      background: rgba(255,255,255,0.03);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      overflow: hidden;
+      margin-bottom: 24px;
+    }
+    .video-card video {
+      width: 100%;
+      max-height: 520px;
+      display: block;
+      background: #000;
+    }
+    .card-caption {
+      padding: 12px 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 13.5px;
+      border-top: 1px solid var(--border);
+    }
+    .card-caption span { color: var(--muted); font-size: 12px; }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+      gap: 18px;
+    }
+    .render-card {
+      background: rgba(255,255,255,0.03);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      overflow: hidden;
+      cursor: zoom-in;
+      transition: transform 0.18s ease, border-color 0.18s ease;
+    }
+    .render-card:hover { transform: translateY(-3px); border-color: rgba(56,189,248,0.45); }
+    .render-card img {
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      object-fit: cover;
+      display: block;
+      background: #101622;
+    }
+    .lightbox {
+      position: fixed;
+      inset: 0;
+      background: rgba(5, 8, 14, 0.94);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      flex-direction: column;
+      gap: 12px;
+      z-index: 100;
+      padding: 24px;
+      cursor: zoom-out;
+    }
+    .lightbox.open { display: flex; }
+    .lightbox img {
+      max-width: 95vw;
+      max-height: 85vh;
+      border-radius: 10px;
+      box-shadow: 0 24px 80px rgba(0,0,0,0.7);
+    }
+    .lightbox p { color: var(--muted); font-size: 14px; }
+    @media (max-width: 720px) {
+      .brand small { display: none; }
+      .grid { grid-template-columns: 1fr; }
+    }
+  </style>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://unpkg.com/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <span class="dot"></span>
+      <span>Nibras Planner 3D</span>
+      <small>2027 ArchViz • Three.js</small>
+    </div>
+    <div class="tabs">
+      <button class="tab-btn active" id="tab-3d">3D Model</button>
+      <button class="tab-btn" id="tab-gallery">Render Qalereyası (5 PNG + 360°)</button>
+    </div>
+    <div class="actions">
+      <label class="btn" for="glb-input">GLB Yüklə</label>
+      <input id="glb-input" type="file" accept=".glb,.gltf" hidden />
+      <a class="btn" href="https://colab.research.google.com/github/nibrascode/nibras-planner-3d/blob/main/Nibras_Planner_3D_Blender_Colab.ipynb" target="_blank" rel="noopener">Colab Pro</a>
+    </div>
+  </header>
+
+  <section id="viewer-panel">
+    <div id="canvas-host">
+      <div class="status-pill" id="status-pill"><strong>Yüklənir:</strong> ../sample_renders/nibras_house.glb</div>
+      <div class="drop-overlay" id="drop-overlay">
+        <div>İstənilən .GLB faylını buraya buraxın</div>
+        <div style="font-size:13px;color:var(--muted)">Colab Pro Blender çıxışı dərhal 3D səhnədə açılacaq</div>
+      </div>
+      <div class="hud-controls">
+        <button class="btn active" id="btn-day">Gündüz</button>
+        <button class="btn" id="btn-sunset">Qürub</button>
+        <button class="btn" id="btn-night">Gecə</button>
+        <button class="btn active" id="btn-rotate">Avto-Fırlanma</button>
+        <button class="btn" id="btn-wire">Karkas (Wireframe)</button>
+        <button class="btn" id="btn-reset">Kameranı Sıfırla</button>
+      </div>
+    </div>
+  </section>
+
+  <section id="gallery-panel">
+    <div class="gallery-wrap">
+      <div class="gallery-head">
+        <div>
+          <h1>Blender 4.2 Cycles OptiX (L4 GPU) Render Qalereyası</h1>
+          <p>5 memarlıq kadrı (2560×1440) və tam səssiz (musiqisiz) 360° dron videosu — böyütmək üçün şəklə klikləyin.</p>
+        </div>
+      </div>
+
+      <div class="video-card">
+        <video controls loop muted playsinline preload="metadata" poster="../sample_renders/02_golden_hour.png">
+          <source src="../sample_renders/06_drone_orbit.mp4" type="video/mp4" />
+        </video>
+        <div class="card-caption">
+          <strong>06_drone_orbit.mp4 — 360° Dron Turu</strong>
+          <span>H.264 • Tam səssiz (musiqisiz)</span>
+        </div>
+      </div>
+
+      <div class="grid">
+        <article class="render-card" data-src="../sample_renders/01_hero_day.png" data-title="01 — Gündüz 3/4 Ön Memarlıq Kadrı">
+          <img src="../sample_renders/01_hero_day.png" alt="Gündüz memarlıq renderi" loading="lazy" />
+          <div class="card-caption"><strong>01_hero_day.png</strong><span>Gündüz 3/4 Ön</span></div>
+        </article>
+        <article class="render-card" data-src="../sample_renders/02_golden_hour.png" data-title="02 — Qürub (Golden Hour) İsti Günəş Kadrı">
+          <img src="../sample_renders/02_golden_hour.png" alt="Qürub memarlıq renderi" loading="lazy" />
+          <div class="card-caption"><strong>02_golden_hour.png</strong><span>Qürub • 11° Günəş</span></div>
+        </article>
+        <article class="render-card" data-src="../sample_renders/03_night_lit.png" data-title="03 — Gecə Memarlıq LED və Hovuz İşıqlandırması">
+          <img src="../sample_renders/03_night_lit.png" alt="Gecə işıqlı render" loading="lazy" />
+          <div class="card-caption"><strong>03_night_lit.png</strong><span>Gecə LED İşıqları</span></div>
+        </article>
+        <article class="render-card" data-src="../sample_renders/04_cutaway_3d.png" data-title="04 — Damı Açılmış 3D Kəsik Daxili Plan">
+          <img src="../sample_renders/04_cutaway_3d.png" alt="3D kəsik daxili plan" loading="lazy" />
+          <div class="card-caption"><strong>04_cutaway_3d.png</strong><span>3D Kəsik Plan</span></div>
+        </article>
+        <article class="render-card" data-src="../sample_renders/05_aerial_yard.png" data-title="05 — Quşbaxışı Dron Kadrı (Dam, Perqola və Hovuz)">
+          <img src="../sample_renders/05_aerial_yard.png" alt="Quşbaxışı həyət və hovuz renderi" loading="lazy" />
+          <div class="card-caption"><strong>05_aerial_yard.png</strong><span>Quşbaxışı Dron</span></div>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <div class="lightbox" id="lightbox">
+    <img id="lightbox-img" src="" alt="" />
+    <p id="lightbox-title"></p>
+  </div>
+
+  <script type="module">
+    import * as THREE from "three";
+    import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+    import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+    import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
+
+    const host = document.getElementById("canvas-host");
+    const statusPill = document.getElementById("status-pill");
+    const dropOverlay = document.getElementById("drop-overlay");
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setSize(host.clientWidth, host.clientHeight);
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.05;
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    host.appendChild(renderer.domElement);
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0xcde2f5);
+    scene.fog = new THREE.FogExp2(0xcde2f5, 0.0045);
+
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+    scene.environmentIntensity = 0.75;
+
+    const camera = new THREE.PerspectiveCamera(42, host.clientWidth / host.clientHeight, 0.1, 600);
+    camera.position.set(18, 12, 20);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.06;
+    controls.maxPolarAngle = Math.PI * 0.495;
+    controls.autoRotate = true;
+    controls.autoRotateSpeed = 0.75;
+
+    const hemiLight = new THREE.HemisphereLight(0xdff0ff, 0x3b4d33, 0.85);
+    scene.add(hemiLight);
+
+    const sunLight = new THREE.DirectionalLight(0xfff5e4, 2.4);
+    sunLight.position.set(22, 28, 18);
+    sunLight.castShadow = true;
+    sunLight.shadow.mapSize.set(2048, 2048);
+    sunLight.shadow.camera.near = 1;
+    sunLight.shadow.camera.far = 120;
+    const d = 28;
+    sunLight.shadow.camera.left = -d;
+    sunLight.shadow.camera.right = d;
+    sunLight.shadow.camera.top = d;
+    sunLight.shadow.camera.bottom = -d;
+    sunLight.shadow.bias = -0.0004;
+    scene.add(sunLight);
+
+    const fillLight = new THREE.DirectionalLight(0x9ec5ff, 0.55);
+    fillLight.position.set(-18, 14, -16);
+    scene.add(fillLight);
+
+    const loader = new GLTFLoader();
+    let currentModel = null;
+    let wireframeOn = false;
+    let defaultCamPos = new THREE.Vector3(18, 12, 20);
+    let defaultTarget = new THREE.Vector3(0, 2, 0);
+
+    function applyWireframe(enabled) {
+      if (!currentModel) return;
+      currentModel.traverse((obj) => {
+        if (obj.isMesh && obj.material) {
+          const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+          mats.forEach((m) => { m.wireframe = enabled; });
+        }
+      });
+    }
+
+    function fitModel(root) {
+      const box = new THREE.Box3().setFromObject(root);
+      const size = box.getSize(new THREE.Vector3());
+      const center = box.getCenter(new THREE.Vector3());
+      const maxDim = Math.max(size.x, size.y, size.z, 10);
+      // Focus near the house center even if terrain is 240m wide
+      const focusRadius = Math.min(maxDim * 0.42, 24);
+      defaultTarget.set(center.x, Math.max(1.8, size.y * 0.16), center.z);
+      defaultCamPos.set(
+        defaultTarget.x + focusRadius * 0.95,
+        defaultTarget.y + focusRadius * 0.58,
+        defaultTarget.z + focusRadius * 1.05
+      );
+      camera.position.copy(defaultCamPos);
+      controls.target.copy(defaultTarget);
+      controls.update();
+    }
+
+    function loadModelUrl(url, label) {
+      statusPill.innerHTML = "<strong>Yüklənir:</strong> " + label;
+      loader.load(
+        url,
+        (gltf) => {
+          if (currentModel) {
+            scene.remove(currentModel);
+          }
+          currentModel = gltf.scene;
+          currentModel.traverse((obj) => {
+            if (obj.isMesh) {
+              obj.castShadow = true;
+              obj.receiveShadow = true;
+            }
+          });
+          scene.add(currentModel);
+          fitModel(currentModel);
+          applyWireframe(wireframeOn);
+          statusPill.innerHTML = "<strong>Hazırdır:</strong> " + label + " • Sürükləyin və ya yeni .GLB atın";
+        },
+        (evt) => {
+          if (evt.total) {
+            const pct = Math.round((evt.loaded / evt.total) * 100);
+            statusPill.innerHTML = "<strong>Yüklənir:</strong> " + label + " (" + pct + "%)";
+          }
+        },
+        (err) => {
+          console.error(err);
+          statusPill.innerHTML = "<strong>Qeyd:</strong> Avtomatik yükləmə alınmadı — yuxarıdakı <em>GLB Yüklə</em> düyməsi ilə seçin və ya lokal serverlə açın.";
+        }
+      );
+    }
+
+    function setLighting(mode) {
+      ["btn-day", "btn-sunset", "btn-night"].forEach((id) => document.getElementById(id).classList.remove("active"));
+      if (mode === "day") {
+        document.getElementById("btn-day").classList.add("active");
+        scene.background.setHex(0xcde2f5);
+        scene.fog.color.setHex(0xcde2f5);
+        hemiLight.color.setHex(0xdff0ff);
+        hemiLight.groundColor.setHex(0x3b4d33);
+        hemiLight.intensity = 0.85;
+        sunLight.color.setHex(0xfff5e4);
+        sunLight.intensity = 2.4;
+        sunLight.position.set(22, 28, 18);
+        fillLight.intensity = 0.55;
+        scene.environmentIntensity = 0.75;
+        renderer.toneMappingExposure = 1.05;
+      } else if (mode === "sunset") {
+        document.getElementById("btn-sunset").classList.add("active");
+        scene.background.setHex(0x2d2438);
+        scene.fog.color.setHex(0x3d2a3a);
+        hemiLight.color.setHex(0xffb478);
+        hemiLight.groundColor.setHex(0x261d2b);
+        hemiLight.intensity = 0.65;
+        sunLight.color.setHex(0xff9b42);
+        sunLight.intensity = 2.9;
+        sunLight.position.set(28, 8, 18);
+        fillLight.intensity = 0.35;
+        scene.environmentIntensity = 0.52;
+        renderer.toneMappingExposure = 1.02;
+      } else {
+        document.getElementById("btn-night").classList.add("active");
+        scene.background.setHex(0x09111f);
+        scene.fog.color.setHex(0x09111f);
+        hemiLight.color.setHex(0x3a5a8c);
+        hemiLight.groundColor.setHex(0x0c1320);
+        hemiLight.intensity = 0.35;
+        sunLight.color.setHex(0x7aa4e8);
+        sunLight.intensity = 0.55;
+        sunLight.position.set(-16, 22, -18);
+        fillLight.intensity = 0.25;
+        scene.environmentIntensity = 0.24;
+        renderer.toneMappingExposure = 1.15;
+      }
+    }
+
+    document.getElementById("btn-day").addEventListener("click", () => setLighting("day"));
+    document.getElementById("btn-sunset").addEventListener("click", () => setLighting("sunset"));
+    document.getElementById("btn-night").addEventListener("click", () => setLighting("night"));
+
+    const btnRotate = document.getElementById("btn-rotate");
+    btnRotate.addEventListener("click", () => {
+      controls.autoRotate = !controls.autoRotate;
+      btnRotate.classList.toggle("active", controls.autoRotate);
+    });
+
+    const btnWire = document.getElementById("btn-wire");
+    btnWire.addEventListener("click", () => {
+      wireframeOn = !wireframeOn;
+      btnWire.classList.toggle("active", wireframeOn);
+      applyWireframe(wireframeOn);
+    });
+
+    document.getElementById("btn-reset").addEventListener("click", () => {
+      camera.position.copy(defaultCamPos);
+      controls.target.copy(defaultTarget);
+      controls.update();
+    });
+
+    function handleGlbFile(file) {
+      if (!file) return;
+      const blobUrl = URL.createObjectURL(file);
+      loadModelUrl(blobUrl, file.name);
+    }
+
+    document.getElementById("glb-input").addEventListener("change", (e) => {
+      if (e.target.files && e.target.files[0]) handleGlbFile(e.target.files[0]);
+    });
+
+    window.addEventListener("dragover", (e) => {
+      e.preventDefault();
+      dropOverlay.classList.add("show");
+    });
+    window.addEventListener("dragleave", (e) => {
+      if (e.relatedTarget === null) dropOverlay.classList.remove("show");
+    });
+    window.addEventListener("drop", (e) => {
+      e.preventDefault();
+      dropOverlay.classList.remove("show");
+      const file = e.dataTransfer?.files?.[0];
+      if (file) handleGlbFile(file);
+    });
+
+    // Tabs
+    const tab3d = document.getElementById("tab-3d");
+    const tabGallery = document.getElementById("tab-gallery");
+    const viewerPanel = document.getElementById("viewer-panel");
+    const galleryPanel = document.getElementById("gallery-panel");
+
+    tab3d.addEventListener("click", () => {
+      tab3d.classList.add("active");
+      tabGallery.classList.remove("active");
+      viewerPanel.style.display = "block";
+      galleryPanel.classList.remove("active");
+    });
+    tabGallery.addEventListener("click", () => {
+      tabGallery.classList.add("active");
+      tab3d.classList.remove("active");
+      viewerPanel.style.display = "none";
+      galleryPanel.classList.add("active");
+    });
+
+    // Lightbox
+    const lightbox = document.getElementById("lightbox");
+    const lbImg = document.getElementById("lightbox-img");
+    const lbTitle = document.getElementById("lightbox-title");
+    document.querySelectorAll(".render-card").forEach((card) => {
+      card.addEventListener("click", () => {
+        lbImg.src = card.dataset.src;
+        lbTitle.textContent = card.dataset.title;
+        lightbox.classList.add("open");
+      });
+    });
+    lightbox.addEventListener("click", () => lightbox.classList.remove("open"));
+
+    window.addEventListener("resize", () => {
+      camera.aspect = host.clientWidth / host.clientHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(host.clientWidth, host.clientHeight);
+    });
+
+    loadModelUrl("../sample_renders/nibras_house.glb", "nibras_house.glb");
+
+    function animate() {
+      requestAnimationFrame(animate);
+      controls.update();
+      renderer.render(scene, camera);
+    }
+    animate();
+  </script>
+</body>
+</html>
