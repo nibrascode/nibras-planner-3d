@@ -99,7 +99,11 @@ def configure_cycles_gpu(scene):
                     scene.cycles.device = "GPU"
                     gpu_used = f"{backend} ({', '.join(d.name for d in gpu_devices)})"
                     try:
-                        scene.cycles.denoiser = "OPTIX" if backend == "OPTIX" else "OPENIMAGEDENOISE"
+                        scene.cycles.denoiser = "OPENIMAGEDENOISE"
+                        try:
+                            scene.cycles.denoising_use_gpu = False
+                        except Exception:
+                            pass
                     except Exception:
                         scene.cycles.denoiser = "OPENIMAGEDENOISE"
                     break
