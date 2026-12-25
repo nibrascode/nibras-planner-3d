@@ -1,0 +1,58 @@
+{
+  "schema": "nibras-planner-v1",
+  "gpu": "OPTIX (NVIDIA L4, NVIDIA L4)",
+  "quality": "pro",
+  "house": {
+    "length_m": 13.0,
+    "width_m": 9.5,
+    "height_m": 3.2,
+    "area_m2": 123.5,
+    "evForm": "az-brick",
+    "wall_thickness_mm": 380.0,
+    "rooms": 4,
+    "include_pool": true
+  },
+  "timings_sec": {
+    "01_hero_day.png": 26.16,
+    "02_golden_hour.png": 22.86,
+    "03_night_lit.png": 21.96,
+    "04_cutaway_3d.png": 23.66,
+    "05_aerial_yard.png": 23.22,
+    "06_drone_orbit.mp4": 335.4
+  },
+  "total_sec": 454.37,
+  "files": {
+    "01_hero_day.png": {
+      "bytes": 5084387,
+      "mb": 4.85
+    },
+    "02_golden_hour.png": {
+      "bytes": 4724209,
+      "mb": 4.51
+    },
+    "03_night_lit.png": {
+      "bytes": 4754284,
+      "mb": 4.53
+    },
+    "04_cutaway_3d.png": {
+      "bytes": 5947050,
+      "mb": 5.67
+    },
+    "05_aerial_yard.png": {
+      "bytes": 5661211,
+      "mb": 5.4
+    },
+    "06_drone_orbit.mp4": {
+      "bytes": 3061793,
+      "mb": 2.92
+    },
+    "nibras_house.blend": {
+      "bytes": 3062512,
+      "mb": 2.92
+    },
+    "nibras_house.glb": {
+      "bytes": 695424,
+      "mb": 0.66
+    }
+  }
+}
