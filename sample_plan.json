@@ -1,0 +1,90 @@
+{
+  "fields": {
+    "uzunluq": "13",
+    "en": "9.5",
+    "hund": "3.2",
+    "otaqSayi": "4",
+    "evForm": "az-brick",
+    "kerpicSecim": "adi",
+    "kUzun": "250",
+    "kEn": "120",
+    "kHund": "65",
+    "tikis": "10",
+    "divarQalinliq": "380",
+    "qalinliqFerdi": "380",
+    "skyId": "day",
+    "stageSlider": "5"
+  },
+  "plan": {
+    "n": 4,
+    "cols": 2,
+    "rowFracs": [
+      0,
+      0.52,
+      1
+    ],
+    "colFracsPerRow": [
+      [
+        0,
+        0.54,
+        1
+      ],
+      [
+        0,
+        0.46,
+        1
+      ]
+    ],
+    "items": {
+      "ext-S": {
+        "type": "door",
+        "width": 1.15,
+        "height": 2.25,
+        "isEntrance": true,
+        "offset": 0.5
+      },
+      "ext-N": {
+        "type": "window",
+        "width": 2.8,
+        "height": 1.85,
+        "isEntrance": false,
+        "offset": 0.5
+      },
+      "ext-E": {
+        "type": "window",
+        "width": 2.4,
+        "height": 1.75,
+        "isEntrance": false,
+        "offset": 0.5
+      },
+      "ext-W": {
+        "type": "window",
+        "width": 1.8,
+        "height": 1.45,
+        "isEntrance": false,
+        "offset": 0.48
+      },
+      "rowdiv-1": {
+        "type": "door",
+        "width": 0.95,
+        "height": 2.1,
+        "isEntrance": false,
+        "offset": 0.32
+      },
+      "coldiv-0-1": {
+        "type": "door",
+        "width": 0.9,
+        "height": 2.1,
+        "isEntrance": false,
+        "offset": 0.65
+      },
+      "coldiv-1-1": {
+        "type": "door",
+        "width": 0.95,
+        "height": 2.1,
+        "isEntrance": false,
+        "offset": 0.38
+      }
+    }
+  }
+}
