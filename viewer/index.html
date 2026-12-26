@@ -264,7 +264,7 @@
 </head>
 <body>
   <header>
-    <div class="brand">
+    <div class="brand"><a href="../" style="color:#eef2f8;text-decoration:none;font-size:13px;padding:6px 10px;border-radius:8px;border:1px solid rgba(255,255,255,0.18);margin-right:8px;">← Planlayıcı</a>
       <span class="dot"></span>
       <span>Nibras Planner 3D</span>
       <small>2027 ArchViz • Three.js</small>
@@ -598,18 +598,3 @@
 
     window.addEventListener("resize", () => {
       camera.aspect = host.clientWidth / host.clientHeight;
-      camera.updateProjectionMatrix();
-      renderer.setSize(host.clientWidth, host.clientHeight);
-    });
-
-    loadModelUrl("../sample_renders/nibras_house.glb", "nibras_house.glb");
-
-    function animate() {
-      requestAnimationFrame(animate);
-      controls.update();
-      renderer.render(scene, camera);
-    }
-    animate();
-  </script>
-</body>
-</html>
